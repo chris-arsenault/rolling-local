@@ -2,24 +2,25 @@ resource "aws_ssm_parameter" "application" {
   name = "/${local.prefix}/application"
   type = "String"
   value = jsonencode({
-    truckTable      = aws_dynamodb_table.trucks.name
-    extractionTable = aws_dynamodb_table.extractions.name
-    menuBucket      = aws_s3_bucket.menus.id
-    publicSite      = local.site_origin
-    issuer          = local.auth0_issuer
-    audience        = auth0_resource_server.operator.identifier
-    connection      = local.auth0_connection
-    webClientId     = auth0_client.operator["web"].client_id
-    iosClientId     = auth0_client.operator["ios"].client_id
-    androidClientId = auth0_client.operator["android"].client_id
-    redirectUri     = local.mobile_route
+    truckTable            = aws_dynamodb_table.trucks.name
+    extractionTable       = aws_dynamodb_table.extractions.name
+    menuBucket            = aws_s3_bucket.menus.id
+    publicSite            = local.site_origin
+    issuer                = module.ctx.cognito.issuer
+    authorizationEndpoint = "${local.login_origin}/oauth2/authorize"
+    signupEndpoint        = "${local.login_origin}/signup"
+    tokenEndpoint         = "${local.login_origin}/oauth2/token"
+    logoutEndpoint        = "${local.login_origin}/logout"
+    clientId              = module.cognito_app.client_id
+    resource              = local.auth_resource
+    redirectUri           = local.mobile_route
   })
 }
 
 resource "aws_ssm_parameter" "admin_subject" {
   name  = "/${local.prefix}/admin-subject"
   type  = "String"
-  value = data.auth0_user.owner.id
+  value = nonsensitive(data.aws_ssm_parameter.owner_subject.value)
 }
 
 module "api" {
@@ -129,13 +130,16 @@ resource "aws_lb_listener_rule" "operator" {
     type = "jwt-validation"
 
     jwt_validation {
-      issuer        = local.auth0_issuer
-      jwks_endpoint = "${local.auth0_issuer}.well-known/jwks.json"
+      issuer        = module.ctx.cognito.issuer
+      jwks_endpoint = module.ctx.cognito.jwks
 
-      additional_claim {
-        format = "string-array"
-        name   = "aud"
-        values = [auth0_resource_server.operator.identifier]
+      dynamic "additional_claim" {
+        for_each = local.auth_claims
+        content {
+          name   = additional_claim.value.name
+          format = additional_claim.value.format
+          values = additional_claim.value.values
+        }
       }
     }
   }

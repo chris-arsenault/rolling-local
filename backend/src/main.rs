@@ -117,19 +117,21 @@ mod tests {
             "extractionTable": "rolling-local-menu-items",
             "menuBucket": "rolling-local-menus",
             "publicSite": "https://rolling-local.test",
-            "issuer": "https://auth.test/",
-            "audience": "https://api.rolling-local.test",
-            "connection": "ahara",
-            "webClientId": "web",
-            "iosClientId": "ios",
-            "androidClientId": "android",
+            "issuer": "https://auth.test/pool",
+            "authorizationEndpoint": "https://login.test/oauth2/authorize",
+            "signupEndpoint": "https://login.test/signup",
+            "tokenEndpoint": "https://login.test/oauth2/token",
+            "logoutEndpoint": "https://login.test/logout",
+            "clientId": "operators",
+            "resource": "https://api.rolling-local.test",
             "redirectUri": "rollinglocal://oauth"
         }))
         .unwrap();
         assert_eq!(deployed.identity.public_site, "https://rolling-local.test");
         assert!(deployed.identity.admin_subject.is_none());
         let login = serde_json::to_value(deployed.identity).unwrap();
-        assert_eq!(login["webClientId"], "web");
+        assert_eq!(login["clientId"], "operators");
+        assert_eq!(login["resource"], "https://api.rolling-local.test");
         assert!(login.get("publicSite").is_none());
         assert!(login.get("adminSubject").is_none());
     }

@@ -108,11 +108,12 @@ struct OperatorView: Codable {
     let registration: Registration?
 }
 
+/// The shared Ahara Cognito pool's managed login endpoints and Rolling Local's public client.
 struct LoginConfig: Codable {
-    let issuer: URL
-    let audience: String
-    let connection: String
-    let iosClientId: String
+    let authorizationEndpoint: URL
+    let tokenEndpoint: URL
+    let clientId: String
+    let resource: String
     let redirectUri: String
 }
 
@@ -238,14 +239,14 @@ private struct Tokens: Codable {
         let verifier = urlSafe(Data(bytes))
         let challenge = urlSafe(Data(SHA256.hash(data: Data(verifier.utf8))))
         let state = UUID().uuidString
-        var url = URLComponents(url: config.issuer.appendingPathComponent("authorize"), resolvingAgainstBaseURL: false)!
+        // The resource, sent on the authorization and token requests, makes the API the token's audience.
+        var url = URLComponents(url: config.authorizationEndpoint, resolvingAgainstBaseURL: false)!
         url.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "client_id", value: config.iosClientId),
+            URLQueryItem(name: "client_id", value: config.clientId),
             URLQueryItem(name: "redirect_uri", value: config.redirectUri),
-            URLQueryItem(name: "scope", value: "openid email offline_access"),
-            URLQueryItem(name: "audience", value: config.audience),
-            URLQueryItem(name: "connection", value: config.connection),
+            URLQueryItem(name: "scope", value: "openid email profile"),
+            URLQueryItem(name: "resource", value: config.resource),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "code_challenge", value: challenge)
@@ -270,7 +271,8 @@ private struct Tokens: Codable {
         }
         _ = try await exchange(config: config, parameters: [
             "grant_type": "authorization_code", "code": code,
-            "redirect_uri": config.redirectUri, "code_verifier": verifier
+            "redirect_uri": config.redirectUri, "code_verifier": verifier,
+            "resource": config.resource
         ])
     }
 
@@ -293,11 +295,11 @@ private struct Tokens: Codable {
     }
 
     private func exchange(config: LoginConfig, parameters: [String: String]) async throws -> String {
-        var request = URLRequest(url: config.issuer.appendingPathComponent("oauth/token"))
+        var request = URLRequest(url: config.tokenEndpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var values = parameters
-        values["client_id"] = config.iosClientId
+        values["client_id"] = config.clientId
         let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         let parts = values.map { key, value in "\(key)=\(value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }
         request.httpBody = Data(parts.joined(separator: "&").utf8)

@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import type { Auth0Client } from "@auth0/auth0-spa-js";
 import { errorMessage, operatorClient, request, statusLabel } from "./operatorApi";
-import type { Account, Listing, OperatorRoute } from "./operatorApi";
+import type { Account, Listing, OperatorClient, OperatorRoute } from "./operatorApi";
 import "./operator.css";
 
 const Admin = lazy(() => import("./Admin"));
@@ -15,7 +14,7 @@ const registrationMessage = {
   rejected: "Your registration was declined. Your truck is private.",
 };
 
-function RegistrationForm({ client }: { client: Auth0Client }) {
+function RegistrationForm({ client }: { client: OperatorClient }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -102,9 +101,9 @@ export default function OperatorAccess({ route }: { route: OperatorRoute }) {
     setWorking(true);
     try {
       if (action === "signout") {
-        await client.logout({ logoutParams: { returnTo: new URL(route, window.location.origin).href } });
+        await client.logout();
       } else {
-        await client.loginWithRedirect({ authorizationParams: { screen_hint: action === "signup" ? "signup" : "login" } });
+        await client.loginWithRedirect(action === "signup");
       }
     } catch (failure) {
       setError(errorMessage(failure));

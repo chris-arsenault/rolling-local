@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import type { Auth0Client } from "@auth0/auth0-spa-js";
 import { ApiError, errorMessage, request, statusLabel } from "./operatorApi";
-import type { Listing, Registration } from "./operatorApi";
+import type { Listing, OperatorClient, Registration } from "./operatorApi";
 
 type Truck = Registration & {
   version: string;
@@ -70,7 +69,7 @@ function TruckEditor({ truck, busy, update }: { truck: Truck; busy: boolean; upd
   );
 }
 
-export default function Admin({ client }: { client: Auth0Client }) {
+export default function Admin({ client }: { client: OperatorClient }) {
   const [trucks, setTrucks] = useState<Truck[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);

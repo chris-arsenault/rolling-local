@@ -2,7 +2,7 @@
 
 ## Operator enrollment
 
-Operators open the direct registration link, sign in or sign up with Ahara Auth0, and submit their truck name and cuisine. A submission starts pending. The owner reviews it in Rolling Local and accepts or rejects it. The operator can return to the same link or use the native app to see the decision. The owner can also add trucks manually and choose when they appear publicly.
+Operators open the direct registration link, sign in or sign up with an Ahara account, and submit their truck name and cuisine. A submission starts pending. The owner reviews it in Rolling Local and accepts or rejects it. The operator can return to the same link or use the native app to see the decision. The owner can also add trucks manually and choose when they appear publicly.
 
 After approval, the assigned operator can set the time zone, weekly hours, and normal operating circle. They can set a separate circle and expiration for an event. Expiry restores the normal circle, and the routine settings are stored independently.
 
@@ -34,7 +34,7 @@ The API uses the shared Ahara load balancer. The consumer site loads from CloudF
 
 ## API
 
-All timestamps are UTC RFC 3339 and distances are in meters. Operator and admin endpoints accept an Auth0 access token for the Rolling Local audience. Admin commands require the configured owner’s Auth0 subject.
+All timestamps are UTC RFC 3339 and distances are in meters. Operator and admin endpoints accept an access token from the shared Ahara Cognito pool whose audience is the Rolling Local API and whose `ahara_apps` claim includes `rolling-local`; the load balancer checks both. Admin commands require the owner’s subject.
 
 | Request | Behavior |
 | --- | --- |

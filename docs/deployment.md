@@ -11,9 +11,9 @@ The web app reads its API origin from the website module’s `config.js`. For An
 
 ## AWS
 
-Merges to `main` run the iOS and Android builds, followed by Ahara’s reusable CI for the API and web, Terraform apply, and smoke tests for the deployed endpoints. Terraform publishes the Lambda settings as JSON in Parameter Store at `/rolling-local/application` and uses Ahara’s existing Auth0 provider configuration.
+Merges to `main` run the iOS and Android builds, followed by Ahara’s reusable CI for the API and web, Terraform apply, and smoke tests for the deployed endpoints. Terraform publishes the Lambda settings as JSON in Parameter Store at `/rolling-local/application`, including the shared Cognito pool's endpoints and Rolling Local's public client. The `rolling-local` entry in ahara-auth's app registry registers the API as a resource server; a new client signs in after ahara-infra's next apply adds it to the trigger's client map and gives it managed login branding.
 
-The platform registration is in `ahara-infra/infrastructure/terraform/control/project-rolling-local.tf`. The application stack is in `infrastructure/terraform`. Ahara’s shared OG server serves the React shell with route-specific link previews, including on direct URLs and Auth0 callbacks. React selects the route from the path. CloudFront serves the built assets and published menu JPEGs from private S3.
+The platform registration is in `ahara-infra/infrastructure/terraform/control/project-rolling-local.tf`. The application stack is in `infrastructure/terraform`. Ahara’s shared OG server serves the React shell with route-specific link previews, including on direct URLs and sign-in callbacks. React selects the route from the path. CloudFront serves the built assets and published menu JPEGs from private S3.
 
 ## Menu extraction
 
@@ -23,9 +23,9 @@ The stream mapping retries failed records three times and sends exhausted delive
 
 ## Operator access and enrollment
 
-Share `https://rolling-local.ahara.io/register` directly with operators. They use an Ahara Auth0 account, submit the truck form, and return to that URL for their review status. The owner uses `https://rolling-local.ahara.io/admin` to review and manage listings. The discovery homepage serves consumers and links to the informational About page.
+Share `https://rolling-local.ahara.io/register` directly with operators. They use an Ahara account, submit the truck form, and return to that URL for their review status. The owner uses `https://rolling-local.ahara.io/admin` to review and manage listings. The discovery homepage serves consumers and links to the informational About page.
 
-Terraform resolves the Ahara seed administrator’s email against Auth0’s shared account connection. It requires a verified, enabled account and writes the matching Auth0 subject to `/rolling-local/admin-subject` in Parameter Store. The API compares that grant against the access token on admin requests.
+Terraform copies the owner's Cognito subject, which ahara-infra publishes at `/ahara/cognito/owner-subject`, to `/rolling-local/admin-subject` in Parameter Store. The API compares that grant against the access token on admin requests.
 
 Existing truck records keep their listing IDs and menu photos at cutover. They appear as unassigned, approved listings. To restore operator access, ask the operator to sign in from the registration link and share the account ID displayed on that page before submitting a new form. Confirm their identity and assign that ID to the existing truck in the owner screen. The operator can then start a fresh sharing session from the native app.
 

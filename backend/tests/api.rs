@@ -198,15 +198,16 @@ fn apis() -> (Api, Api) {
 fn with_store(store: Arc<Memory>) -> (Api, Api) {
     let media = Arc::new(MockMedia::default());
     let config = OperatorConfig {
-        issuer: "https://signin.test/".into(),
-        audience: "https://api.rolling-local.test".into(),
-        connection: "ahara".into(),
-        web_client_id: "operator-client".into(),
-        ios_client_id: "ios-client".into(),
-        android_client_id: "android-client".into(),
+        issuer: "https://signin.test/pool".into(),
+        authorization_endpoint: "https://login.test/oauth2/authorize".into(),
+        signup_endpoint: "https://login.test/signup".into(),
+        token_endpoint: "https://login.test/oauth2/token".into(),
+        logout_endpoint: "https://login.test/logout".into(),
+        client_id: "operator-client".into(),
+        resource: "https://api.rolling-local.test".into(),
         redirect_uri: "rollinglocal://oauth".into(),
         public_site: "https://rolling-local.test".into(),
-        admin_subject: Some("auth0|owner".into()),
+        admin_subject: Some("owner-subject".into()),
     };
     (
         Api::new(
@@ -293,8 +294,8 @@ async fn photo_to_worker_catalog_and_operator_correction() {
     use rolling_local_api::extraction_worker::process;
     let db = Arc::new(Memory::default());
     let (operator, public) = with_store(db.clone());
-    let owner = auth(Uuid::new_v4(), "ios-client");
-    let other = auth(Uuid::new_v4(), "android-client");
+    let owner = auth(Uuid::new_v4());
+    let other = auth(Uuid::new_v4());
     enroll(&operator, &owner, settings("Night Market")).await;
     enroll(&operator, &other, settings("Other truck")).await;
     let (truck, id) = publish_photo(&operator, &owner).await;
@@ -535,7 +536,7 @@ impl rolling_local_api::extraction_worker::MenuReader for PausedReader {
 async fn a_worker_finishing_after_a_correction_cannot_overwrite_it() {
     let db = Arc::new(Memory::default());
     let (operator, public) = with_store(db.clone());
-    let token = auth(Uuid::new_v4(), "ios-client");
+    let token = auth(Uuid::new_v4());
     enroll(&operator, &token, settings("Lunch")).await;
     let (truck, id) = publish_photo(&operator, &token).await;
     let reader = PausedReader {
@@ -577,25 +578,23 @@ async fn a_worker_finishing_after_a_correction_cannot_overwrite_it() {
     assert_eq!(catalog(&public).await["menus"][0]["items"], json!([]));
 }
 
-fn auth(owner: Uuid, client: &str) -> String {
-    auth_with_audience(
-        &format!("auth0|{owner}"),
-        client,
-        "https://api.rolling-local.test",
-    )
+fn auth(owner: Uuid) -> String {
+    token(&owner.to_string())
 }
 
 fn admin_token() -> String {
-    auth_with_audience(
-        "auth0|owner",
-        "operator-client",
-        "https://api.rolling-local.test",
-    )
+    token("owner-subject")
 }
 
-fn auth_with_audience(owner: &str, client: &str, audience: &str) -> String {
-    let claims =
-        json!({ "sub": owner, "iss": "https://signin.test/", "azp": client, "aud": [audience] });
+/// A token as the ALB forwards it after jwt-validation; the API reads only the subject.
+fn token(subject: &str) -> String {
+    let claims = json!({
+        "sub": subject,
+        "iss": "https://signin.test/pool",
+        "client_id": "operator-client",
+        "aud": "https://api.rolling-local.test",
+        "token_use": "access",
+    });
     format!(
         "Bearer header.{}.signature",
         URL_SAFE_NO_PAD.encode(claims.to_string())
@@ -723,8 +722,8 @@ async fn decide(api: &Api, id: &str, decision: &str) {
 async fn registration_is_private_until_owner_approval_and_manual_entries_can_publish_offline() {
     let (api, public) = apis();
     let admin = admin_token();
-    let first = auth(Uuid::new_v4(), "operator-client");
-    let second = auth(Uuid::new_v4(), "android-client");
+    let first = auth(Uuid::new_v4());
+    let second = auth(Uuid::new_v4());
     let application = json!({"name": "Copper Taco", "cuisine": "Tacos"});
     let submit = |token, data| {
         request(
@@ -755,18 +754,6 @@ async fn registration_is_private_until_owner_approval_and_manual_entries_can_pub
     )
     .await;
     assert_eq!(unauthorized.status(), StatusCode::FORBIDDEN);
-    let wrong_audience =
-        auth_with_audience("auth0|owner", "operator-client", "https://another-app.test");
-    let unauthorized = request(
-        &api,
-        Method::GET,
-        "/admin/trucks",
-        Some(&wrong_audience),
-        Value::Null,
-        now(),
-    )
-    .await;
-    assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
     let upload = request(
         &api,
         Method::POST,
@@ -872,14 +859,9 @@ fn legacy_profiles_keep_listing_and_menu_but_never_reuse_an_old_session() {
 #[tokio::test]
 async fn broadcasts_follow_moving_phone_at_cadence_and_stop_when_owner_leaves_circle() {
     let (operator, public) = apis();
-    let token = auth(Uuid::new_v4(), "operator-client");
+    let token = auth(Uuid::new_v4());
     enroll(&operator, &token, settings("Copper Truck")).await;
-    enroll(
-        &operator,
-        &auth(Uuid::new_v4(), "operator-client"),
-        settings("Offline Truck"),
-    )
-    .await;
+    enroll(&operator, &auth(Uuid::new_v4()), settings("Offline Truck")).await;
     let id = Uuid::new_v4();
     let first = request(
         &operator,
@@ -955,7 +937,7 @@ async fn broadcasts_follow_moving_phone_at_cadence_and_stop_when_owner_leaves_ci
 #[tokio::test]
 async fn closing_time_and_event_override_expiry_remove_public_location() {
     let (operator, public) = apis();
-    let token = auth(Uuid::new_v4(), "operator-client");
+    let token = auth(Uuid::new_v4());
     let mut config = settings("Event Truck");
     config["hours"]["closes"] = json!("11:45:00");
     let override_end = now() + Duration::minutes(5);
@@ -1009,7 +991,7 @@ async fn closing_time_and_event_override_expiry_remove_public_location() {
 #[tokio::test]
 async fn stops_are_idempotent_and_retried_starts_cannot_restart_sharing() {
     let (operator, public) = apis();
-    let token = auth(Uuid::new_v4(), "operator-client");
+    let token = auth(Uuid::new_v4());
     enroll(&operator, &token, settings("Truck")).await;
     let id = Uuid::new_v4();
     let start = json!({ "id": id, "fix": fix(34.54, now()) });
@@ -1051,7 +1033,7 @@ async fn stops_are_idempotent_and_retried_starts_cannot_restart_sharing() {
 #[tokio::test]
 async fn losing_phone_updates_expires_public_position_during_open_hours() {
     let (operator, public) = apis();
-    let token = auth(Uuid::new_v4(), "operator-client");
+    let token = auth(Uuid::new_v4());
     enroll(&operator, &token, settings("Truck")).await;
     let id = Uuid::new_v4();
     let started = request(
@@ -1086,18 +1068,8 @@ async fn losing_phone_updates_expires_public_position_during_open_hours() {
 async fn operators_are_scoped_to_the_product_and_only_publish_their_own_menus() {
     let (operator, public) = apis();
     let owner = Uuid::new_v4();
-    let token = auth(owner, "operator-client");
-    let second = auth(Uuid::new_v4(), "operator-client");
-    let wrong_app = request(
-        &operator,
-        Method::PUT,
-        "/operator/settings",
-        Some(&auth(owner, "other-client")),
-        settings("First"),
-        now(),
-    )
-    .await;
-    assert_eq!(wrong_app.status(), StatusCode::UNAUTHORIZED);
+    let token = auth(owner);
+    let second = auth(Uuid::new_v4());
     enroll(&operator, &token, settings("First")).await;
     enroll(&operator, &second, settings("Second")).await;
     let upload = request(

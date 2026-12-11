@@ -71,11 +71,12 @@ import kotlin.coroutines.suspendCoroutine
     val registration: Registration? = null,
 )
 @Serializable data class Fix(val position: Position, val accuracyMeters: Double, val recordedAt: String)
+/** The shared Ahara Cognito pool's managed login endpoints and Rolling Local's public client. */
 @Serializable private data class LoginConfig(
-    val issuer: String,
-    val audience: String,
-    val connection: String,
-    val androidClientId: String,
+    val authorizationEndpoint: String,
+    val tokenEndpoint: String,
+    val clientId: String,
+    val resource: String,
     val redirectUri: String,
 )
 @Serializable private data class Start(val id: String, val fix: Fix)
@@ -96,16 +97,15 @@ class OperatorClient(context: Context) {
 
     suspend fun signInIntent(): Intent {
         val config = request<LoginConfig>("public/config", authenticated = false)
-        val domain = Uri.parse(config.issuer)
-        require(domain.scheme == "https")
-        val serviceConfig = AuthorizationServiceConfiguration(
-            domain.buildUpon().appendPath("authorize").build(),
-            domain.buildUpon().appendPath("oauth").appendPath("token").build(),
-        )
+        val authorize = Uri.parse(config.authorizationEndpoint)
+        val tokens = Uri.parse(config.tokenEndpoint)
+        require(authorize.scheme == "https" && tokens.scheme == "https")
+        val serviceConfig = AuthorizationServiceConfiguration(authorize, tokens)
+        // The resource, sent on the authorization and token requests, makes the API the token's audience.
         val request = AuthorizationRequest.Builder(
-            serviceConfig, config.androidClientId, ResponseTypeValues.CODE, Uri.parse(config.redirectUri),
-        ).setScope("openid email offline_access")
-            .setAdditionalParameters(mapOf("audience" to config.audience, "connection" to config.connection))
+            serviceConfig, config.clientId, ResponseTypeValues.CODE, Uri.parse(config.redirectUri),
+        ).setScope("openid email profile")
+            .setAdditionalParameters(mapOf("resource" to config.resource))
             .build()
         return service.getAuthorizationRequestIntent(request)
     }
@@ -114,7 +114,8 @@ class OperatorClient(context: Context) {
         val response = AuthorizationResponse.fromIntent(data)
             ?: throw ServerError(401, AuthorizationException.fromIntent(data)?.errorDescription ?: "Sign-in was cancelled.")
         val tokens = suspendCoroutine { continuation ->
-            service.performTokenRequest(response.createTokenExchangeRequest()) { result, error ->
+            val resource = response.request.additionalParameters.filterKeys { it == "resource" }
+            service.performTokenRequest(response.createTokenExchangeRequest(resource)) { result, error ->
                 continuation.resume(result to error)
             }
         }

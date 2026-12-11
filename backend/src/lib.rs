@@ -31,12 +31,16 @@ pub enum Surface {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OperatorConfig {
+    /// The shared Ahara Cognito pool, and the endpoints of its managed login domain.
     pub issuer: String,
-    pub audience: String,
-    pub connection: String,
-    pub web_client_id: String,
-    pub ios_client_id: String,
-    pub android_client_id: String,
+    pub authorization_endpoint: String,
+    pub signup_endpoint: String,
+    pub token_endpoint: String,
+    pub logout_endpoint: String,
+    /// One public client for the site and both apps.
+    pub client_id: String,
+    /// The API's origin, sent as the RFC 8707 resource so it becomes the token audience.
+    pub resource: String,
     pub redirect_uri: String,
     #[serde(skip_serializing)]
     pub public_site: String,
@@ -105,25 +109,6 @@ impl From<Rejection> for Failure {
 #[derive(Deserialize)]
 struct Claims {
     sub: String,
-    iss: String,
-    aud: Audience,
-    azp: String,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Audience {
-    Single(String),
-    Multiple(Vec<String>),
-}
-
-impl Audience {
-    fn contains(&self, expected: &str) -> bool {
-        match self {
-            Self::Single(value) => value == expected,
-            Self::Multiple(values) => values.iter().any(|value| value == expected),
-        }
-    }
 }
 
 #[derive(Serialize)]
@@ -292,7 +277,8 @@ impl Api {
     }
 
     fn subject(&self, req: &Request) -> Result<String, Failure> {
-        // The operator Lambda is reached through the ALB's authenticated listener rule.
+        // The operator Lambda is reached only through the ALB's authenticated listener rule, which
+        // validates the token's issuer, audience, app and use; the subject is all this reads.
         let author = req
             .headers()
             .get("authorization")
@@ -308,17 +294,7 @@ impl Api {
             .map_err(|_| Failure::unauthorized())?;
         let claims: Claims =
             serde_json::from_slice(&payload).map_err(|_| Failure::unauthorized())?;
-        let clients = [
-            &self.config.web_client_id,
-            &self.config.ios_client_id,
-            &self.config.android_client_id,
-        ];
-        if claims.iss != self.config.issuer
-            || !claims.aud.contains(&self.config.audience)
-            || !clients.contains(&&claims.azp)
-            || claims.sub.trim().is_empty()
-            || claims.sub.len() > 255
-        {
+        if claims.sub.trim().is_empty() || claims.sub.len() > 255 {
             return Err(Failure::unauthorized());
         }
         Ok(claims.sub)
