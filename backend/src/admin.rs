@@ -73,7 +73,9 @@ fn attach_operator(truck: &mut Truck, subject: Option<String>) -> Result<bool, F
         return Ok(false);
     };
     if subject.trim().is_empty() || subject.len() > 255 || subject != subject.trim() {
-        return Err(Failure::invalid("Enter the operator's exact Ahara account ID"));
+        return Err(Failure::invalid(
+            "Enter the operator's exact Ahara account ID",
+        ));
     }
     if truck.operator_subject.is_some() || truck.status == TruckStatus::Rejected {
         return Err(Failure::invalid("Only an unassigned truck can be linked"));
