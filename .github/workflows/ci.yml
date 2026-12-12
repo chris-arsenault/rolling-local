@@ -109,9 +109,10 @@ jobs:
             grep -F "property=\"og:url\" content=\"$site/$path\"" <<< "$route_shell"
             grep -F "$entry" <<< "$route_shell"
           done
-          curl "${curl_opts[@]}" "$api/public/config" | jq -e --arg audience "$api" '
-            .issuer == "https://auth.ahara.io/" and .audience == $audience and
-            all((.connection, .webClientId, .iosClientId, .androidClientId); type == "string" and length > 0)'
+          curl "${curl_opts[@]}" "$api/public/config" | jq -e --arg resource "$api" '
+            (.issuer | startswith("https://cognito-idp.")) and .resource == $resource and
+            all((.clientId, .authorizationEndpoint, .signupEndpoint, .tokenEndpoint, .logoutEndpoint, .redirectUri);
+              type == "string" and length > 0)'
           curl "${curl_opts[@]}" --dump-header - --output /dev/null --request OPTIONS \
             --header "Origin: $site" --header 'Access-Control-Request-Method: POST' \
             --header 'Access-Control-Request-Headers: authorization, content-type' \
