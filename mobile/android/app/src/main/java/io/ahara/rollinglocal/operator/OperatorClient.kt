@@ -203,7 +203,7 @@ class OperatorClient(context: Context) {
 }
 
 private class LoginVault(context: Context) {
-    private val prefs = context.getSharedPreferences("auth0-login", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("operator-login",Context.MODE_PRIVATE)
     private val alias = "rolling-local-operator"
     private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 

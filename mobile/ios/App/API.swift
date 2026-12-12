@@ -204,7 +204,7 @@ private struct Tokens: Codable {
     private let vault: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "RollingLocal",
-        kSecAttrAccount as String: "auth0-refresh"
+        kSecAttrAccount as String: "operator-refresh"
     ]
     private var access: String?
     private var expiresAt = Date.distantPast

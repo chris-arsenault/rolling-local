@@ -60,7 +60,7 @@ function TruckEditor({ truck, busy, update }: { truck: Truck; busy: boolean; upd
         <summary>Assign an operator</summary>
         <form className="operator-form" onSubmit={link}>
           <p>Ask the operator to sign in from their registration link and share the account ID shown there.</p>
-          <label>Auth0 user ID<input name="subject" required maxLength={255} /></label>
+          <label>Ahara account ID<input name="subject" required maxLength={255} /></label>
           <label className="checkbox"><input type="checkbox" required />I confirmed this account belongs to the operator.</label>
           <button type="submit" disabled={busy}>Assign operator</button>
         </form>

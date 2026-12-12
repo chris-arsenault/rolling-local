@@ -73,7 +73,7 @@ fn attach_operator(truck: &mut Truck, subject: Option<String>) -> Result<bool, F
         return Ok(false);
     };
     if subject.trim().is_empty() || subject.len() > 255 || subject != subject.trim() {
-        return Err(Failure::invalid("Enter the operator's exact Auth0 user ID"));
+        return Err(Failure::invalid("Enter the operator's exact Ahara account ID"));
     }
     if truck.operator_subject.is_some() || truck.status == TruckStatus::Rejected {
         return Err(Failure::invalid("Only an unassigned truck can be linked"));
@@ -171,7 +171,7 @@ impl Api {
             let previous = record.version;
             return Ok((record, Some(previous)));
         }
-        // Pre-Auth0 profiles have their own storage keys. Preserve their public IDs
+        // Profiles from before operator sign-in have their own storage keys. Preserve their public IDs
         // and copy them into a canonical truck row on the first owner edit.
         self.store
             .directory()
