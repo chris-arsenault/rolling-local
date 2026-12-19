@@ -11,7 +11,7 @@ resource "aws_ssm_parameter" "application" {
     signupEndpoint        = "${local.login_origin}/signup"
     tokenEndpoint         = "${local.login_origin}/oauth2/token"
     logoutEndpoint        = "${local.login_origin}/logout"
-    clientId              = module.cognito_app.client_id
+    clientId              = local.web_client_id
     resource              = local.auth_resource
     redirectUri           = local.mobile_route
   })
